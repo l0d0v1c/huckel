@@ -1,0 +1,1157 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Hückel — Calcul d'orbitales moléculaires π</title>
+<style>
+:root {
+  --bg: #1a1a2e;
+  --surface: #16213e;
+  --border: #0f3460;
+  --accent: #e94560;
+  --accent2: #533483;
+  --text: #eee;
+  --text-dim: #aaa;
+  --positive: #4ecca3;
+  --negative: #e94560;
+  --neutral: #f0c040;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  font-family: 'Segoe UI', system-ui, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+}
+
+header {
+  background: var(--surface);
+  border-bottom: 2px solid var(--border);
+  padding: 1rem 2rem;
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+}
+
+header h1 {
+  font-size: 1.4rem;
+  font-weight: 600;
+}
+
+header span {
+  color: var(--text-dim);
+  font-size: 0.85rem;
+}
+
+.input-bar {
+  background: var(--surface);
+  padding: 1rem 2rem;
+  display: flex;
+  gap: 0.75rem;
+  align-items: center;
+  border-bottom: 1px solid var(--border);
+}
+
+.input-bar label {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.input-bar input {
+  flex: 1;
+  padding: 0.5rem 0.75rem;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  color: var(--text);
+  font-family: 'Courier New', monospace;
+  font-size: 1rem;
+}
+
+.input-bar input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.input-bar button {
+  padding: 0.5rem 1.5rem;
+  background: var(--accent);
+  color: white;
+  border: none;
+  border-radius: 4px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: opacity 0.2s;
+}
+
+.input-bar button:hover { opacity: 0.85; }
+.input-bar button:disabled { opacity: 0.4; cursor: not-allowed; }
+
+.examples {
+  padding: 0.5rem 2rem;
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+  display: flex;
+  gap: 0.5rem;
+  align-items: center;
+  flex-wrap: wrap;
+}
+
+.examples span { color: var(--text-dim); font-size: 0.8rem; }
+
+.examples button {
+  padding: 0.2rem 0.6rem;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 3px;
+  color: var(--text);
+  font-size: 0.8rem;
+  font-family: 'Courier New', monospace;
+  cursor: pointer;
+}
+
+.examples button:hover { border-color: var(--accent); }
+
+#error-msg {
+  padding: 0.75rem 2rem;
+  background: #4a1020;
+  color: #ff8a8a;
+  display: none;
+  font-size: 0.9rem;
+}
+
+#loading {
+  padding: 2rem;
+  text-align: center;
+  color: var(--text-dim);
+}
+
+main {
+  display: none;
+  padding: 1.5rem 2rem;
+}
+
+.results-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.5rem;
+}
+
+.panel {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  overflow: hidden;
+}
+
+.panel-title {
+  padding: 0.6rem 1rem;
+  background: rgba(255,255,255,0.03);
+  border-bottom: 1px solid var(--border);
+  font-weight: 600;
+  font-size: 0.9rem;
+}
+
+.panel-body {
+  padding: 1rem;
+}
+
+#mol-canvas {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  min-height: 250px;
+}
+
+#mol-canvas svg, #mol-canvas img {
+  max-width: 100%;
+  max-height: 300px;
+}
+
+#energy-diagram {
+  width: 100%;
+  min-height: 300px;
+  display: flex;
+  justify-content: center;
+}
+
+.summary-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+  gap: 0.75rem;
+}
+
+.summary-card {
+  background: var(--bg);
+  border-radius: 4px;
+  padding: 0.75rem;
+  text-align: center;
+}
+
+.summary-card .label {
+  font-size: 0.75rem;
+  color: var(--text-dim);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+}
+
+.summary-card .value {
+  font-size: 1.3rem;
+  font-weight: 700;
+  margin-top: 0.25rem;
+  font-family: 'Courier New', monospace;
+}
+
+table.data {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+
+table.data th, table.data td {
+  padding: 0.4rem 0.6rem;
+  border-bottom: 1px solid var(--border);
+  text-align: center;
+}
+
+table.data th {
+  background: rgba(255,255,255,0.03);
+  font-weight: 600;
+  position: sticky;
+  top: 0;
+}
+
+table.data tr:hover { background: rgba(255,255,255,0.02); }
+
+.scrollable {
+  max-height: 300px;
+  overflow-y: auto;
+}
+
+.full-width {
+  grid-column: 1 / -1;
+}
+
+.charge-positive { color: var(--negative); }
+.charge-negative { color: var(--positive); }
+.homo-row { background: rgba(78, 204, 163, 0.1) !important; }
+.lumo-row { background: rgba(233, 69, 96, 0.1) !important; }
+
+@media (max-width: 800px) {
+  .results-grid { grid-template-columns: 1fr; }
+  .input-bar { flex-wrap: wrap; }
+}
+</style>
+</head>
+<body>
+
+<header>
+  <h1>Hückel</h1>
+  <span>Calcul d'orbitales moléculaires π — méthode de Hückel simple avec hétéroatomes</span>
+</header>
+
+<div class="input-bar">
+  <label for="smiles-input">SMILES</label>
+  <input type="text" id="smiles-input" placeholder="ex: c1ccccc1 (benzène)" spellcheck="false">
+  <button id="compute-btn" disabled>Calculer</button>
+</div>
+
+<div class="examples">
+  <span>Exemples :</span>
+  <button onclick="setSmiles('C=CC=C')">butadiène</button>
+  <button onclick="setSmiles('c1ccccc1')">benzène</button>
+  <button onclick="setSmiles('c1ccncc1')">pyridine</button>
+  <button onclick="setSmiles('c1cc[nH]c1')">pyrrole</button>
+  <button onclick="setSmiles('c1ccoc1')">furane</button>
+  <button onclick="setSmiles('c1ccsc1')">thiophène</button>
+  <button onclick="setSmiles('c1ccc2ccccc2c1')">naphtalène</button>
+  <button onclick="setSmiles('C=CC=CC=C')">hexatriène</button>
+  <button onclick="setSmiles('c1ccnc2ccccc12')">quinoléine</button>
+  <button onclick="setSmiles('O=CC=CC=O')">glutaconaldéhyde</button>
+  <button onclick="setSmiles('[O-][N+](=O)c1ccccc1')">nitrobenzène</button>
+  <button onclick="setSmiles('[O-][N+](=O)c1cc([N+]([O-])=O)cc([N+]([O-])=O)c1')">1,3,5-trinitrobenzène</button>
+</div>
+
+<div id="error-msg"></div>
+<div id="loading">Chargement de RDKit.js...</div>
+
+<main id="results">
+  <div class="results-grid">
+
+    <div class="panel">
+      <div class="panel-title">Structure moléculaire</div>
+      <div class="panel-body" id="mol-canvas"></div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-title">Diagramme des niveaux d'énergie</div>
+      <div class="panel-body" id="energy-diagram"></div>
+    </div>
+
+    <div class="panel full-width">
+      <div class="panel-title">Résumé</div>
+      <div class="panel-body">
+        <div class="summary-grid" id="summary"></div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-title">Densités électroniques π (q<sub>i</sub>)</div>
+      <div class="panel-body scrollable" id="densities-table"></div>
+    </div>
+
+    <div class="panel">
+      <div class="panel-title">Ordres de liaison π (p<sub>ij</sub>)</div>
+      <div class="panel-body scrollable" id="bonds-table"></div>
+    </div>
+
+    <div class="panel full-width">
+      <div class="panel-title">Coefficients des orbitales moléculaires</div>
+      <div class="panel-body scrollable" id="coefficients-table"></div>
+    </div>
+
+    <div class="panel full-width">
+      <div class="panel-title">Stabilité et descripteurs globaux de réactivité</div>
+      <div class="panel-body">
+        <div class="summary-grid" id="stability-summary"></div>
+      </div>
+    </div>
+
+    <div class="panel full-width">
+      <div class="panel-title">Indices de Fukui — réactivité par site</div>
+      <div class="panel-body scrollable" id="fukui-table"></div>
+    </div>
+
+  </div>
+</main>
+
+<script>
+// ============================================================
+// Hückel simple avec hétéroatomes — moteur de calcul
+// ============================================================
+
+// Heteroatom parameters: h_X (diagonal shift) and k_CX (resonance scaling)
+// α_X = α + h_X·β,  β_XY = k_CX·β
+const HETEROATOM_PARAMS = {
+  // [h_X, k_CX]
+  'C':  { default: [0.0, 1.0] },
+  'N':  { pyrrole: [1.5, 0.8], pyridine: [0.5, 1.0] },
+  'O':  { furan: [2.0, 0.8], carbonyl: [1.0, 1.0] },
+  'S':  { thiophene: [1.0, 0.7] },
+};
+
+// Jacobi eigenvalue algorithm for real symmetric matrices
+function jacobiEigen(A, maxIter = 200) {
+  const n = A.length;
+  // Deep copy
+  const M = A.map(row => [...row]);
+  // Start with identity
+  const V = Array.from({length: n}, (_, i) =>
+    Array.from({length: n}, (_, j) => i === j ? 1 : 0)
+  );
+
+  for (let iter = 0; iter < maxIter; iter++) {
+    // Find largest off-diagonal element
+    let maxVal = 0, p = 0, q = 1;
+    for (let i = 0; i < n; i++) {
+      for (let j = i + 1; j < n; j++) {
+        if (Math.abs(M[i][j]) > maxVal) {
+          maxVal = Math.abs(M[i][j]);
+          p = i; q = j;
+        }
+      }
+    }
+    if (maxVal < 1e-12) break;
+
+    // Compute rotation
+    const diff = M[q][q] - M[p][p];
+    const denom = 2 * M[p][q];
+    let t;
+    if (Math.abs(diff) < 1e-15) {
+      // theta = 0 → 45° rotation
+      t = 1;
+    } else {
+      const theta = diff / denom;
+      t = Math.sign(theta) / (Math.abs(theta) + Math.sqrt(theta * theta + 1));
+    }
+    const c = 1 / Math.sqrt(t * t + 1);
+    const s = t * c;
+
+    // Update matrix
+    const newPP = c*c*M[p][p] - 2*s*c*M[p][q] + s*s*M[q][q];
+    const newQQ = s*s*M[p][p] + 2*s*c*M[p][q] + c*c*M[q][q];
+    M[p][q] = 0;
+    M[q][p] = 0;
+    M[p][p] = newPP;
+    M[q][q] = newQQ;
+
+    for (let i = 0; i < n; i++) {
+      if (i === p || i === q) continue;
+      const ip = M[i][p], iq = M[i][q];
+      M[i][p] = c * ip - s * iq;
+      M[p][i] = M[i][p];
+      M[i][q] = s * ip + c * iq;
+      M[q][i] = M[i][q];
+    }
+
+    // Update eigenvectors
+    for (let i = 0; i < n; i++) {
+      const vip = V[i][p], viq = V[i][q];
+      V[i][p] = c * vip - s * viq;
+      V[i][q] = s * vip + c * viq;
+    }
+  }
+
+  // Extract eigenvalues and sort by ascending eigenvalue (most bonding first)
+  const eigenvalues = M.map((row, i) => row[i]);
+  const indices = eigenvalues.map((_, i) => i);
+  // Sort descending: largest m first = most bonding (E = α + mβ, β < 0)
+  indices.sort((a, b) => eigenvalues[b] - eigenvalues[a]);
+
+  return {
+    values: indices.map(i => eigenvalues[i]),
+    vectors: indices.map(i => V.map(row => row[i]))
+  };
+}
+
+// Extract pi system from RDKit molecule using V2000 molblock (stable format)
+function extractPiSystem(mol) {
+  const molblock = mol.get_molblock();
+  const lines = molblock.split('\n');
+
+  // Line 4 (index 3): counts — "aaabbb" format (3 chars each)
+  const countsLine = lines[3];
+  const nAtoms = parseInt(countsLine.substring(0, 3).trim());
+  const nBonds = parseInt(countsLine.substring(3, 6).trim());
+
+  // Atom block: lines 4..4+nAtoms-1 (index 4..4+nAtoms-1)
+  // Format: x y z symbol ...
+  const atomInfos = [];
+  for (let i = 0; i < nAtoms; i++) {
+    const line = lines[4 + i];
+    const symbol = line.substring(31, 34).trim();
+    atomInfos.push({ idx: i, symbol });
+  }
+
+  // Bond block: lines 4+nAtoms..4+nAtoms+nBonds-1
+  // Format: "iiijjjttt" — 3 chars each: atom1, atom2, bond type
+  // Bond type: 1=single, 2=double, 3=triple, 4=aromatic
+  const bondInfos = [];
+  for (let i = 0; i < nBonds; i++) {
+    const line = lines[4 + nAtoms + i];
+    const a1 = parseInt(line.substring(0, 3).trim()) - 1; // 1-indexed → 0-indexed
+    const a2 = parseInt(line.substring(3, 6).trim()) - 1;
+    const btype = parseInt(line.substring(6, 9).trim());
+    bondInfos.push({
+      begin: a1, end: a2,
+      bo: btype === 4 ? 1.5 : btype,
+      isAromatic: btype === 4
+    });
+  }
+
+  // We also need H counts — use RDKit's add_hs or parse from SMILES
+  // For implicit H count, we parse the "M" block or use valence rules
+  // Simpler: count bonds per atom and infer Hs from standard valences
+  const STANDARD_VALENCE = { C: 4, N: 3, O: 2, S: 2 };
+  const bondCountPerAtom = new Array(nAtoms).fill(0);
+  for (const bi of bondInfos) {
+    const order = bi.isAromatic ? 1.5 : bi.bo;
+    bondCountPerAtom[bi.begin] += order;
+    bondCountPerAtom[bi.end] += order;
+  }
+  for (let i = 0; i < nAtoms; i++) {
+    const sv = STANDARD_VALENCE[atomInfos[i].symbol] || 4;
+    atomInfos[i].nHs = Math.max(0, Math.round(sv - bondCountPerAtom[i]));
+  }
+
+  // Determine which atoms are in the pi system
+  const inPiSystem = new Array(nAtoms).fill(false);
+
+  // Atoms connected by aromatic or double bonds are in the pi system
+  for (const bi of bondInfos) {
+    if (bi.bo >= 1.5) {
+      inPiSystem[bi.begin] = true;
+      inPiSystem[bi.end] = true;
+    }
+  }
+
+  // Track which atoms are aromatic (connected by bo=1.5 bonds)
+  const isAromatic = new Array(nAtoms).fill(false);
+  for (const bi of bondInfos) {
+    if (bi.isAromatic) {
+      isAromatic[bi.begin] = true;
+      isAromatic[bi.end] = true;
+    }
+  }
+
+  // Extend to conjugated system: heteroatoms adjacent to pi atoms
+  let changed = true;
+  while (changed) {
+    changed = false;
+    for (const bi of bondInfos) {
+      for (const [from, to] of [[bi.begin, bi.end], [bi.end, bi.begin]]) {
+        if (inPiSystem[from] && !inPiSystem[to]) {
+          const toAtom = atomInfos[to];
+          if (['N', 'O', 'S'].includes(toAtom.symbol)) {
+            // Heteroatom adjacent to pi system — include if it has a pi-relevant bond
+            const hasRelevantBond = bondInfos.some(bj =>
+              (bj.begin === to || bj.end === to) &&
+              (bj.bo >= 1.5 || inPiSystem[bj.begin] || inPiSystem[bj.end])
+            );
+            if (hasRelevantBond) {
+              inPiSystem[to] = true;
+              changed = true;
+            }
+          }
+        }
+      }
+    }
+  }
+
+  // Build pi atom list with mapping
+  const globalToPi = {};
+  const piAtoms = [];
+  for (let i = 0; i < nAtoms; i++) {
+    if (!inPiSystem[i]) continue;
+
+    globalToPi[i] = piAtoms.length;
+    const ai = atomInfos[i];
+    let hx = 0, kx = 1;
+    const symbol = ai.symbol;
+
+    if (symbol === 'N') {
+      if (isAromatic[i] && ai.nHs > 0) {
+        // Pyrrole-type N: lone pair in pi system, contributes 2 e-
+        hx = HETEROATOM_PARAMS.N.pyrrole[0];
+        kx = HETEROATOM_PARAMS.N.pyrrole[1];
+      } else {
+        // Pyridine-type N: lone pair in plane, contributes 1 e-
+        hx = HETEROATOM_PARAMS.N.pyridine[0];
+        kx = HETEROATOM_PARAMS.N.pyridine[1];
+      }
+    } else if (symbol === 'O') {
+      const hasCarbonylBond = bondInfos.some(b =>
+        (b.begin === i || b.end === i) && b.bo === 2 &&
+        atomInfos[b.begin === i ? b.end : b.begin].symbol === 'C'
+      );
+      if (hasCarbonylBond) {
+        hx = HETEROATOM_PARAMS.O.carbonyl[0];
+        kx = HETEROATOM_PARAMS.O.carbonyl[1];
+      } else {
+        hx = HETEROATOM_PARAMS.O.furan[0];
+        kx = HETEROATOM_PARAMS.O.furan[1];
+      }
+    } else if (symbol === 'S') {
+      hx = HETEROATOM_PARAMS.S.thiophene[0];
+      kx = HETEROATOM_PARAMS.S.thiophene[1];
+    }
+
+    // Pi electrons contributed
+    let piElectrons = 1; // default: 1 p electron (sp2 C)
+    if (symbol === 'N' && isAromatic[i] && ai.nHs > 0) {
+      piElectrons = 2; // pyrrole N
+    } else if (symbol === 'N' && !isAromatic[i]) {
+      const hasDouble = bondInfos.some(b =>
+        (b.begin === i || b.end === i) && b.bo === 2);
+      piElectrons = hasDouble ? 1 : 2;
+    } else if (symbol === 'O') {
+      const hasDouble = bondInfos.some(b =>
+        (b.begin === i || b.end === i) && b.bo === 2);
+      piElectrons = hasDouble ? 1 : 2;
+    } else if (symbol === 'S') {
+      const hasDouble = bondInfos.some(b =>
+        (b.begin === i || b.end === i) && b.bo === 2);
+      piElectrons = hasDouble ? 1 : 2;
+    }
+
+    piAtoms.push({
+      globalIdx: i,
+      piIdx: piAtoms.length,
+      symbol, hx, kx, piElectrons,
+      isAromatic: isAromatic[i],
+      label: `${symbol}${i + 1}`
+    });
+  }
+
+  // Build pi adjacency (only bonds between pi atoms)
+  const piBonds = [];
+  for (const bi of bondInfos) {
+    if (globalToPi[bi.begin] !== undefined && globalToPi[bi.end] !== undefined) {
+      const pi = globalToPi[bi.begin];
+      const pj = globalToPi[bi.end];
+      const kij = Math.sqrt(piAtoms[pi].kx * piAtoms[pj].kx);
+      piBonds.push({ i: pi, j: pj, k: kij });
+    }
+  }
+
+  return { atoms: piAtoms, bonds: piBonds };
+}
+
+// Build Hückel matrix
+function buildHuckelMatrix(piSystem) {
+  const n = piSystem.atoms.length;
+  const H = Array.from({length: n}, () => new Array(n).fill(0));
+
+  // Diagonal: h_X values
+  for (let i = 0; i < n; i++) {
+    H[i][i] = piSystem.atoms[i].hx;
+  }
+
+  // Off-diagonal: k_ij values
+  for (const bond of piSystem.bonds) {
+    H[bond.i][bond.j] = bond.k;
+    H[bond.j][bond.i] = bond.k;
+  }
+
+  return H;
+}
+
+// Perform Hückel calculation
+function huckelCalculation(piSystem) {
+  const n = piSystem.atoms.length;
+  if (n === 0) throw new Error("Aucun système π détecté dans cette molécule.");
+
+  const H = buildHuckelMatrix(piSystem);
+  const eigen = jacobiEigen(H);
+
+  // eigenvalues are m_k where E_k = α + m_k·β
+  // Since β < 0, larger m_k = lower energy = more bonding
+  // jacobiEigen sorts descending, so first eigenvalue is most bonding
+
+  // Total pi electrons
+  const totalPiElectrons = piSystem.atoms.reduce((s, a) => s + a.piElectrons, 0);
+
+  // Fill orbitals (aufbau)
+  const nOrbitals = n;
+  const occupancy = new Array(nOrbitals).fill(0);
+  let electronsLeft = totalPiElectrons;
+  for (let i = 0; i < nOrbitals && electronsLeft > 0; i++) {
+    const fill = Math.min(2, electronsLeft);
+    occupancy[i] = fill;
+    electronsLeft -= fill;
+  }
+
+  // HOMO and LUMO indices
+  let homoIdx = -1, lumoIdx = -1;
+  for (let i = 0; i < nOrbitals; i++) {
+    if (occupancy[i] > 0) homoIdx = i;
+  }
+  for (let i = 0; i < nOrbitals; i++) {
+    if (occupancy[i] < 2) { lumoIdx = i; break; }
+  }
+  // If all filled, no LUMO
+  if (lumoIdx === homoIdx && occupancy[homoIdx] === 1) {
+    // Singly occupied is both HOMO and LUMO-ish; LUMO is next
+    lumoIdx = homoIdx + 1 < nOrbitals ? homoIdx + 1 : -1;
+  }
+  if (lumoIdx !== -1 && occupancy[lumoIdx] === 2) lumoIdx = -1;
+
+  // Pi electron densities: q_i = Σ_k n_k * c_{ki}²
+  const densities = new Array(n).fill(0);
+  for (let k = 0; k < nOrbitals; k++) {
+    for (let i = 0; i < n; i++) {
+      densities[i] += occupancy[k] * eigen.vectors[k][i] * eigen.vectors[k][i];
+    }
+  }
+
+  // Net charges (pi charge = piElectrons_contributed - density)
+  const charges = piSystem.atoms.map((a, i) => a.piElectrons - densities[i]);
+
+  // Bond orders: p_ij = Σ_k n_k * c_{ki} * c_{kj}
+  const bondOrders = piSystem.bonds.map(bond => {
+    let p = 0;
+    for (let k = 0; k < nOrbitals; k++) {
+      p += occupancy[k] * eigen.vectors[k][bond.i] * eigen.vectors[k][bond.j];
+    }
+    return { i: bond.i, j: bond.j, order: p };
+  });
+
+  // Total pi energy in units of β (relative to α)
+  let totalPiEnergy = 0;
+  for (let k = 0; k < nOrbitals; k++) {
+    totalPiEnergy += occupancy[k] * eigen.values[k];
+  }
+
+  // Delocalization energy: compare to isolated double bonds
+  // For isolated ethylene, E = 2·(α + β) = 2α + 2β → contribution 2β per double bond
+  // Number of "localized" double bonds = totalPiElectrons / 2
+  const nDoubleBonds = totalPiElectrons / 2;
+  const localizedEnergy = nDoubleBonds * 2; // in units of β (each e- at m=1)
+  const delocEnergy = totalPiEnergy - localizedEnergy;
+
+  // === Reactivity indices ===
+
+  // Fukui indices from HOMO/LUMO coefficients
+  // f⁻(i) = c_{HOMO,i}² — susceptibility to electrophilic attack
+  // f⁺(i) = c_{LUMO,i}² — susceptibility to nucleophilic attack
+  // f⁰(i) = (f⁺ + f⁻)/2  — susceptibility to radical attack
+  const fukuiMinus = new Array(n).fill(0);
+  const fukuiPlus = new Array(n).fill(0);
+  const fukuiZero = new Array(n).fill(0);
+  if (homoIdx >= 0) {
+    for (let i = 0; i < n; i++) {
+      fukuiMinus[i] = eigen.vectors[homoIdx][i] * eigen.vectors[homoIdx][i];
+    }
+  }
+  if (lumoIdx >= 0) {
+    for (let i = 0; i < n; i++) {
+      fukuiPlus[i] = eigen.vectors[lumoIdx][i] * eigen.vectors[lumoIdx][i];
+    }
+  }
+  for (let i = 0; i < n; i++) {
+    fukuiZero[i] = (fukuiPlus[i] + fukuiMinus[i]) / 2;
+  }
+
+  // Global reactivity descriptors (in units of β)
+  // Chemical hardness: η = (E_LUMO - E_HOMO) / 2
+  // Chemical potential: μ = (E_HOMO + E_LUMO) / 2
+  // Softness: S = 1 / (2η)
+  // Electrophilicity: ω = μ² / (2η)
+  const eHomo = homoIdx >= 0 ? eigen.values[homoIdx] : 0;
+  const eLumo = lumoIdx >= 0 ? eigen.values[lumoIdx] : 0;
+  const hardness = (homoIdx >= 0 && lumoIdx >= 0) ? (eHomo - eLumo) / 2 : null;
+  const chemPotential = (homoIdx >= 0 && lumoIdx >= 0) ? (eHomo + eLumo) / 2 : null;
+  const softness = hardness ? 1 / (2 * hardness) : null;
+  const electrophilicity = (hardness && chemPotential !== null) ?
+    (chemPotential * chemPotential) / (2 * hardness) : null;
+
+  // Delocalization energy per pi electron
+  const delocPerElectron = totalPiElectrons > 0 ? delocEnergy / totalPiElectrons : 0;
+
+  // Aromaticity check (4n+2 rule for monocycles)
+  // Detect if system is a single ring: nAtoms == nBonds and all atoms have exactly 2 pi-neighbors
+  const piDegree = new Array(n).fill(0);
+  for (const bond of piSystem.bonds) {
+    piDegree[bond.i]++;
+    piDegree[bond.j]++;
+  }
+  const isMonocycle = piSystem.bonds.length === n && piDegree.every(d => d === 2);
+  let aromaticity = null;
+  if (isMonocycle) {
+    const mod = totalPiElectrons % 4;
+    if (mod === 2) aromaticity = 'aromatique (4n+2)';
+    else if (mod === 0) aromaticity = 'anti-aromatique (4n)';
+    else aromaticity = 'non-aromatique';
+  }
+
+  return {
+    piSystem,
+    matrix: H,
+    eigenvalues: eigen.values,
+    eigenvectors: eigen.vectors,
+    occupancy,
+    homoIdx,
+    lumoIdx,
+    densities,
+    charges,
+    bondOrders,
+    totalPiElectrons,
+    totalPiEnergy,
+    delocEnergy,
+    delocPerElectron,
+    fukuiMinus,
+    fukuiPlus,
+    fukuiZero,
+    hardness,
+    chemPotential,
+    softness,
+    electrophilicity,
+    aromaticity
+  };
+}
+
+
+// ============================================================
+// Rendering
+// ============================================================
+
+function renderMolecule(mol, charges, piSystem) {
+  const canvas = document.getElementById('mol-canvas');
+  // Use RDKit SVG drawing
+  const svg = mol.get_svg_with_highlights(JSON.stringify({}));
+  canvas.innerHTML = svg;
+
+  // Overlay charge labels
+  // We'll add charge info as a caption below
+  if (charges && piSystem) {
+    let caption = '<div style="font-size:0.8rem; color:var(--text-dim); margin-top:0.5rem; text-align:center;">';
+    caption += piSystem.atoms.map((a, i) => {
+      const q = charges[i];
+      const cls = q > 0.01 ? 'charge-positive' : q < -0.01 ? 'charge-negative' : '';
+      return `<span class="${cls}">${a.label}: ${q > 0 ? '+' : ''}${q.toFixed(3)}</span>`;
+    }).join(' &nbsp; ');
+    caption += '</div>';
+    canvas.innerHTML += caption;
+  }
+}
+
+function renderEnergyDiagram(result) {
+  const container = document.getElementById('energy-diagram');
+  const { eigenvalues, occupancy, homoIdx, lumoIdx } = result;
+  const n = eigenvalues.length;
+
+  const width = Math.max(300, Math.min(500, n * 60 + 100));
+  const height = 320;
+  const margin = { top: 30, right: 20, bottom: 30, left: 60 };
+  const plotW = width - margin.left - margin.right;
+  const plotH = height - margin.top - margin.bottom;
+
+  // Energy range
+  const eMin = Math.min(...eigenvalues) - 0.5;
+  const eMax = Math.max(...eigenvalues) + 0.5;
+  // Higher m = more bonding = lower energy → place at BOTTOM of diagram
+  const scale = (e) => margin.top + plotH * ((e - eMin) / (eMax - eMin));
+
+  // Group degenerate levels
+  const levels = [];
+  const tol = 0.01;
+  for (let i = 0; i < n; i++) {
+    const last = levels.length > 0 ? levels[levels.length - 1] : null;
+    if (last && Math.abs(eigenvalues[i] - last.energy) < tol) {
+      last.indices.push(i);
+    } else {
+      levels.push({ energy: eigenvalues[i], indices: [i] });
+    }
+  }
+
+  let svg = `<svg width="${width}" height="${height}" xmlns="http://www.w3.org/2000/svg" style="font-family:system-ui,sans-serif;">`;
+
+  // Y axis
+  svg += `<line x1="${margin.left}" y1="${margin.top}" x2="${margin.left}" y2="${margin.top+plotH}" stroke="#555" stroke-width="1"/>`;
+
+  // Tick marks
+  const nTicks = 6;
+  for (let i = 0; i <= nTicks; i++) {
+    const e = eMin + (eMax - eMin) * i / nTicks;
+    const y = scale(e);
+    svg += `<line x1="${margin.left-5}" y1="${y}" x2="${margin.left}" y2="${y}" stroke="#555"/>`;
+    svg += `<text x="${margin.left-8}" y="${y+4}" text-anchor="end" fill="#aaa" font-size="10">${e.toFixed(1)}β</text>`;
+  }
+
+  // Alpha reference line
+  const alphaY = scale(0);
+  svg += `<line x1="${margin.left}" y1="${alphaY}" x2="${width-margin.right}" y2="${alphaY}" stroke="#555" stroke-dasharray="4,4"/>`;
+  svg += `<text x="${width-margin.right+2}" y="${alphaY+4}" fill="#888" font-size="10">α</text>`;
+
+  // Draw levels
+  const levelWidth = 50;
+  const levelGap = 15;
+
+  for (const level of levels) {
+    const y = scale(level.energy);
+    const deg = level.indices.length;
+    const totalLevelWidth = deg * levelWidth + (deg - 1) * levelGap;
+    const startX = margin.left + (plotW - totalLevelWidth) / 2;
+
+    for (let d = 0; d < deg; d++) {
+      const idx = level.indices[d];
+      const x = startX + d * (levelWidth + levelGap);
+      const isHomo = idx === homoIdx;
+      const isLumo = idx === lumoIdx;
+      const color = isHomo ? '#4ecca3' : isLumo ? '#e94560' : '#888';
+
+      svg += `<line x1="${x}" y1="${y}" x2="${x+levelWidth}" y2="${y}" stroke="${color}" stroke-width="2.5"/>`;
+
+      // Label
+      const label = isHomo ? 'HOMO' : isLumo ? 'LUMO' : '';
+      if (label) {
+        svg += `<text x="${x+levelWidth/2}" y="${y+(isHomo?15:-7)}" text-anchor="middle" fill="${color}" font-size="10" font-weight="bold">${label}</text>`;
+      }
+
+      // Electrons (arrows)
+      const occ = occupancy[idx];
+      const mid = x + levelWidth / 2;
+      if (occ >= 1) {
+        // Up arrow
+        svg += `<line x1="${mid-8}" y1="${y-2}" x2="${mid-8}" y2="${y-16}" stroke="#eee" stroke-width="1.5"/>`;
+        svg += `<polygon points="${mid-8},${y-18} ${mid-11},${y-13} ${mid-5},${y-13}" fill="#eee"/>`;
+      }
+      if (occ >= 2) {
+        // Down arrow
+        svg += `<line x1="${mid+8}" y1="${y-16}" x2="${mid+8}" y2="${y-2}" stroke="#eee" stroke-width="1.5"/>`;
+        svg += `<polygon points="${mid+8},${y} ${mid+5},${y-5} ${mid+11},${y-5}" fill="#eee"/>`;
+      }
+
+      // Energy value
+      svg += `<text x="${x+levelWidth+4}" y="${y+4}" fill="#aaa" font-size="9">${eigenvalues[idx].toFixed(3)}β</text>`;
+    }
+  }
+
+  // Y axis label — energy increases upward (antibonding), β < 0
+  svg += `<text x="15" y="${height/2}" text-anchor="middle" fill="#aaa" font-size="11" transform="rotate(-90,15,${height/2})">E (α + mβ) ↑ anti-liant</text>`;
+
+  svg += '</svg>';
+  container.innerHTML = svg;
+}
+
+function renderSummary(result) {
+  const container = document.getElementById('summary');
+  const { totalPiElectrons, totalPiEnergy, delocEnergy, homoIdx, lumoIdx, eigenvalues } = result;
+
+  const cards = [
+    { label: 'Électrons π', value: totalPiElectrons },
+    { label: 'Énergie π totale', value: `${totalPiElectrons}α + ${totalPiEnergy.toFixed(3)}β` },
+    { label: 'Énergie de délocalisation', value: `${delocEnergy.toFixed(3)}β` },
+    { label: 'HOMO (m)', value: homoIdx >= 0 ? eigenvalues[homoIdx].toFixed(4) + 'β' : '—' },
+    { label: 'LUMO (m)', value: lumoIdx >= 0 ? eigenvalues[lumoIdx].toFixed(4) + 'β' : '—' },
+    { label: 'Gap HOMO–LUMO', value: (homoIdx >= 0 && lumoIdx >= 0) ?
+      Math.abs(eigenvalues[lumoIdx] - eigenvalues[homoIdx]).toFixed(4) + 'β' : '—' },
+  ];
+
+  container.innerHTML = cards.map(c =>
+    `<div class="summary-card"><div class="label">${c.label}</div><div class="value">${c.value}</div></div>`
+  ).join('');
+}
+
+function renderDensities(result) {
+  const container = document.getElementById('densities-table');
+  const { piSystem, densities, charges } = result;
+
+  let html = '<table class="data"><thead><tr><th>Atome</th><th>Symbole</th><th>Densité π (q<sub>i</sub>)</th><th>Charge nette</th></tr></thead><tbody>';
+  for (let i = 0; i < piSystem.atoms.length; i++) {
+    const a = piSystem.atoms[i];
+    const q = charges[i];
+    const cls = q > 0.01 ? 'charge-positive' : q < -0.01 ? 'charge-negative' : '';
+    html += `<tr>
+      <td>${a.label}</td>
+      <td>${a.symbol}</td>
+      <td>${densities[i].toFixed(4)}</td>
+      <td class="${cls}">${q > 0 ? '+' : ''}${q.toFixed(4)}</td>
+    </tr>`;
+  }
+  html += '</tbody></table>';
+  container.innerHTML = html;
+}
+
+function renderBondOrders(result) {
+  const container = document.getElementById('bonds-table');
+  const { piSystem, bondOrders } = result;
+
+  let html = '<table class="data"><thead><tr><th>Liaison</th><th>Ordre π (p<sub>ij</sub>)</th></tr></thead><tbody>';
+  for (const bo of bondOrders) {
+    const ai = piSystem.atoms[bo.i];
+    const aj = piSystem.atoms[bo.j];
+    html += `<tr><td>${ai.label}–${aj.label}</td><td>${bo.order.toFixed(4)}</td></tr>`;
+  }
+  html += '</tbody></table>';
+  container.innerHTML = html;
+}
+
+function renderCoefficients(result) {
+  const container = document.getElementById('coefficients-table');
+  const { piSystem, eigenvectors, eigenvalues, occupancy, homoIdx, lumoIdx } = result;
+  const n = piSystem.atoms.length;
+
+  let html = '<table class="data"><thead><tr><th>OM</th><th>Énergie (m)</th><th>Occ.</th>';
+  for (const a of piSystem.atoms) {
+    html += `<th>${a.label}</th>`;
+  }
+  html += '</tr></thead><tbody>';
+
+  for (let k = 0; k < n; k++) {
+    const isHomo = k === homoIdx;
+    const isLumo = k === lumoIdx;
+    const rowClass = isHomo ? 'homo-row' : isLumo ? 'lumo-row' : '';
+    const label = isHomo ? ' (HOMO)' : isLumo ? ' (LUMO)' : '';
+
+    html += `<tr class="${rowClass}">`;
+    html += `<td>ψ${k+1}${label}</td>`;
+    html += `<td>${eigenvalues[k].toFixed(4)}β</td>`;
+    html += `<td>${occupancy[k]}</td>`;
+    for (let i = 0; i < n; i++) {
+      const c = eigenvectors[k][i];
+      html += `<td>${c.toFixed(4)}</td>`;
+    }
+    html += '</tr>';
+  }
+  html += '</tbody></table>';
+  container.innerHTML = html;
+}
+
+function renderStability(result) {
+  const container = document.getElementById('stability-summary');
+  const { hardness, chemPotential, softness, electrophilicity,
+          delocPerElectron, aromaticity, totalPiElectrons } = result;
+
+  const fmt = (v, unit) => v !== null ? `${v.toFixed(4)}${unit}` : '—';
+
+  const cards = [
+    { label: 'Edéloc / e⁻ π', value: fmt(delocPerElectron, 'β') },
+    { label: 'Dureté chimique η', value: fmt(hardness, 'β') },
+    { label: 'Mollesse S', value: fmt(softness, '/β') },
+    { label: 'Potentiel chimique μ', value: fmt(chemPotential, 'β') },
+    { label: 'Électrophilicité ω', value: fmt(electrophilicity, 'β') },
+  ];
+
+  if (aromaticity) {
+    cards.unshift({ label: 'Aromaticité', value: aromaticity });
+  }
+
+  container.innerHTML = cards.map(c =>
+    `<div class="summary-card"><div class="label">${c.label}</div><div class="value">${c.value}</div></div>`
+  ).join('');
+}
+
+function renderFukui(result) {
+  const container = document.getElementById('fukui-table');
+  const { piSystem, fukuiMinus, fukuiPlus, fukuiZero, charges } = result;
+  const n = piSystem.atoms.length;
+
+  // Find max values to highlight most reactive sites
+  const maxFm = Math.max(...fukuiMinus);
+  const maxFp = Math.max(...fukuiPlus);
+  const maxF0 = Math.max(...fukuiZero);
+
+  let html = `<table class="data"><thead><tr>
+    <th>Atome</th>
+    <th>Charge nette</th>
+    <th>f⁻ (électrophile)</th>
+    <th>f⁺ (nucléophile)</th>
+    <th>f⁰ (radical)</th>
+    <th>Site préférentiel</th>
+  </tr></thead><tbody>`;
+
+  for (let i = 0; i < n; i++) {
+    const a = piSystem.atoms[i];
+    const fm = fukuiMinus[i];
+    const fp = fukuiPlus[i];
+    const f0 = fukuiZero[i];
+    const q = charges[i];
+
+    // Highlight max values
+    const fmCls = (maxFm > 0.001 && Math.abs(fm - maxFm) < 0.001) ? ' style="font-weight:bold;color:var(--positive)"' : '';
+    const fpCls = (maxFp > 0.001 && Math.abs(fp - maxFp) < 0.001) ? ' style="font-weight:bold;color:var(--negative)"' : '';
+    const f0Cls = (maxF0 > 0.001 && Math.abs(f0 - maxF0) < 0.001) ? ' style="font-weight:bold;color:var(--neutral)"' : '';
+
+    // Determine preferred site
+    const sites = [];
+    if (maxFm > 0.001 && Math.abs(fm - maxFm) < 0.001) sites.push('E⁺');
+    if (maxFp > 0.001 && Math.abs(fp - maxFp) < 0.001) sites.push('Nu⁻');
+    if (maxF0 > 0.001 && Math.abs(f0 - maxF0) < 0.001) sites.push('Rad·');
+
+    const qCls = q > 0.01 ? 'charge-positive' : q < -0.01 ? 'charge-negative' : '';
+
+    html += `<tr>
+      <td>${a.label}</td>
+      <td class="${qCls}">${q > 0 ? '+' : ''}${q.toFixed(4)}</td>
+      <td${fmCls}>${fm.toFixed(4)}</td>
+      <td${fpCls}>${fp.toFixed(4)}</td>
+      <td${f0Cls}>${f0.toFixed(4)}</td>
+      <td>${sites.join(', ') || '—'}</td>
+    </tr>`;
+  }
+
+  html += '</tbody></table>';
+  html += `<div style="font-size:0.75rem; color:var(--text-dim); margin-top:0.5rem;">
+    f⁻ = |c<sub>HOMO,i</sub>|² (attaque électrophile) &nbsp;
+    f⁺ = |c<sub>LUMO,i</sub>|² (attaque nucléophile) &nbsp;
+    f⁰ = (f⁺+f⁻)/2 (attaque radicalaire)
+  </div>`;
+  container.innerHTML = html;
+}
+
+function showError(msg) {
+  const el = document.getElementById('error-msg');
+  el.textContent = msg;
+  el.style.display = 'block';
+}
+
+function clearError() {
+  document.getElementById('error-msg').style.display = 'none';
+}
+
+function setSmiles(s) {
+  document.getElementById('smiles-input').value = s;
+  compute();
+}
+
+// ============================================================
+// Main
+// ============================================================
+
+let RDKitModule = null;
+
+async function initRDKit() {
+  try {
+    RDKitModule = await window.initRDKitModule({
+      locateFile: () => 'lib/RDKit_minimal.wasm'
+    });
+    document.getElementById('loading').style.display = 'none';
+    document.getElementById('compute-btn').disabled = false;
+  } catch (e) {
+    document.getElementById('loading').textContent =
+      'Erreur de chargement de RDKit.js. Vérifiez votre connexion internet.';
+    console.error(e);
+  }
+}
+
+function compute() {
+  clearError();
+  const smiles = document.getElementById('smiles-input').value.trim();
+  if (!smiles) return;
+
+  let mol;
+  try {
+    mol = RDKitModule.get_mol(smiles);
+    if (!mol || !mol.is_valid()) {
+      showError(`SMILES invalide : "${smiles}"`);
+      if (mol) mol.delete();
+      return;
+    }
+  } catch (e) {
+    showError(`Erreur de parsing SMILES : ${e.message}`);
+    return;
+  }
+
+  try {
+    const piSystem = extractPiSystem(mol);
+    if (piSystem.atoms.length === 0) {
+      showError("Aucun système π conjugué détecté dans cette molécule.");
+      mol.delete();
+      return;
+    }
+
+    const result = huckelCalculation(piSystem);
+
+    // Render everything
+    renderMolecule(mol, result.charges, piSystem);
+    renderEnergyDiagram(result);
+    renderSummary(result);
+    renderDensities(result);
+    renderBondOrders(result);
+    renderCoefficients(result);
+    renderStability(result);
+    renderFukui(result);
+
+    document.getElementById('results').style.display = 'block';
+  } catch (e) {
+    showError(`Erreur de calcul : ${e.message}`);
+    console.error(e);
+  }
+
+  mol.delete();
+}
+
+// Event listeners
+document.getElementById('compute-btn').addEventListener('click', compute);
+document.getElementById('smiles-input').addEventListener('keydown', (e) => {
+  if (e.key === 'Enter') compute();
+});
+
+// Load RDKit
+const script = document.createElement('script');
+script.src = 'lib/RDKit_minimal.js';
+script.onload = initRDKit;
+script.onerror = () => {
+  document.getElementById('loading').textContent =
+    'Impossible de charger RDKit.js. Vérifiez votre connexion internet.';
+};
+document.head.appendChild(script);
+</script>
+
+</body>
+</html>
